@@ -1,10 +1,12 @@
 """Main window: status, scan button, hopper automode, log, recent scans."""
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QFont
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -20,6 +22,8 @@ from panelbeater.config import Config
 from panelbeater.protocol import hw_status, local_ip_and_mac
 from panelbeater.scanning import hopper_has_paper
 
+from .profiledialog import ProfileDialog
+from .profiles import Profile, load as load_profiles, save as save_profiles
 from .worker import ScanWorker
 
 
@@ -27,6 +31,7 @@ class Window(QMainWindow):
     def __init__(self):
         super().__init__()
         self.cfg = Config.load()
+        self.profiles = load_profiles()
         self.scanning = False
         self.hopper_armed = True
         self.setWindowTitle("ScanSnap")
@@ -67,6 +72,22 @@ class Window(QMainWindow):
         row.addWidget(self.auto_btn, stretch=1)
         lay.addLayout(row)
 
+        # --- profile row ---
+        prof_row = QHBoxLayout()
+        prof_row.addWidget(QLabel("Profil:"))
+        self.prof_combo = QComboBox()
+        for p in self.profiles:
+            self.prof_combo.addItem(p.name)
+        self.prof_combo.currentIndexChanged.connect(self.profile_changed)
+        prof_row.addWidget(self.prof_combo, stretch=1)
+        edit_btn = QPushButton("Bearbeiten…")
+        edit_btn.clicked.connect(self.edit_profile)
+        prof_row.addWidget(edit_btn)
+        new_btn = QPushButton("Neu…")
+        new_btn.clicked.connect(self.new_profile)
+        prof_row.addWidget(new_btn)
+        lay.addLayout(prof_row)
+
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         self.log.setMaximumBlockCount(400)
@@ -93,6 +114,37 @@ class Window(QMainWindow):
         self.refresh_files()
         self.poll_status()
         self.append_log("Bereit. Blatt einlegen und „Jetzt scannen“ drücken.")
+
+    # ---- profiles ----
+    def current_profile(self) -> Profile:
+        return self.profiles[self.prof_combo.currentIndex()]
+
+    def profile_changed(self, _):
+        self.refresh_files()
+
+    def reload_combo(self, select: int = -1):
+        self.prof_combo.blockSignals(True)
+        self.prof_combo.clear()
+        for p in self.profiles:
+            self.prof_combo.addItem(p.name)
+        self.prof_combo.setCurrentIndex(max(0, select))
+        self.prof_combo.blockSignals(False)
+        self.refresh_files()
+
+    def edit_profile(self):
+        idx = self.prof_combo.currentIndex()
+        dlg = ProfileDialog(Profile(**asdict(self.profiles[idx])), self)
+        if dlg.exec():
+            self.profiles[idx] = dlg.result_profile()
+            save_profiles(self.profiles)
+            self.reload_combo(idx)
+
+    def new_profile(self):
+        dlg = ProfileDialog(Profile(name=f"Profil {len(self.profiles) + 1}"), self)
+        if dlg.exec():
+            self.profiles.append(dlg.result_profile())
+            save_profiles(self.profiles)
+            self.reload_combo(len(self.profiles) - 1)
 
     # ---- helpers ----
     def append_log(self, msg):
@@ -157,7 +209,7 @@ class Window(QMainWindow):
         self.scanning = True
         self.scan_btn.setEnabled(False)
         self.scan_btn.setText("Scanne …")
-        self.worker = ScanWorker(self.cfg, self)
+        self.worker = ScanWorker(self.cfg, self.current_profile(), self)
         self.worker.log.connect(self.append_log)
         self.worker.done.connect(self.scan_done)
         self.worker.start()
@@ -174,7 +226,7 @@ class Window(QMainWindow):
 
     def refresh_files(self):
         self.files.clear()
-        out = self.cfg.output_dir
+        out = self.current_profile().expand()
         if not out.is_dir():
             return
         pdfs = sorted(out.glob("*.pdf"), key=lambda p: p.stat().st_mtime, reverse=True)[:20]

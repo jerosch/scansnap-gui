@@ -9,6 +9,8 @@ from panelbeater.config import Config
 from panelbeater.output import finish as output_finish
 from panelbeater.scanning import scan_to_dir
 
+from .profiles import Profile
+
 
 class ScanWorker(QThread):
     """One host-driven scan: register -> profile -> batch -> PDF."""
@@ -16,9 +18,10 @@ class ScanWorker(QThread):
     log = Signal(str)
     done = Signal(bool, str)
 
-    def __init__(self, cfg: Config, parent=None):
+    def __init__(self, cfg: Config, profile: Profile, parent=None):
         super().__init__(parent)
         self.cfg = cfg
+        self.profile = profile
 
     def run(self):
         cfg = self.cfg
@@ -45,7 +48,15 @@ class ScanWorker(QThread):
                 self.done.emit(False, "Nichts gescannt (Papier eingelegt?)")
                 return
             pages = sorted(str(p) for p in work.glob("page-*.jpg"))
-            final = output_finish(pages, time.strftime("%Y%m%d-%H%M%S"), cfg,
+            if not self.profile.duplex:
+                # Sides are numbered sequentially: odd = front, even = back.
+                fronts = [p for p in pages
+                          if int(Path(p).stem.split("-")[-1]) % 2 == 1]
+                self.log.emit(f"einseitig: {len(pages) - len(fronts)} Rückseite(n) verworfen")
+                pages = fronts
+            # Profile output dir wins over the global config.
+            cfg2 = Config({**cfg.values, "output_dir": self.profile.output_dir})
+            final = output_finish(pages, time.strftime("%Y%m%d-%H%M%S"), cfg2,
                                   log=self.log.emit)
             self.done.emit(True, str(final))
         except Exception as exc:  # noqa: BLE001 — the UI must not die

@@ -71,6 +71,7 @@ POLL = 1.2           # status poll interval, seconds
 BIND_RETRY = 10.0    # wait between failed binds
 LIST_CHECK = 60.0    # how often to check that we are still in the host list
 RESOLUTIONS = tuple(profile_store.RESOLUTION_CHOICES)
+SWITCHING = "ff" * 8  # status block value while the panel changes host
 
 
 # ScanSnap Home's "Scan to Folder" profile as captured from the scanner; the
@@ -365,7 +366,15 @@ class Daemon:
                         except Exception as exc:  # noqa: BLE001
                             self.log("  host-list check:", exc)
 
-                    if sel != selected:
+                    if sel == SWITCHING:
+                        # the panel reports all-ones while it changes host
+                        if selected != SWITCHING:
+                            self.log("panel: switching host …")
+                            if selected == self.my_id and self.state["bound"]:
+                                self.log("  panel switched away; standing by")
+                            selected = SWITCHING
+                            self.set(selected=sel, selected_name=None, ours=False, bound=False)
+                    elif sel != selected:
                         if sel not in self.names:
                             try:
                                 self.remember_names(self.read_doc())

@@ -108,11 +108,19 @@ def stylesheet(t: Theme) -> str:
         padding: 7px 10px; min-height: 18px;
     }}
     QComboBox:hover, QLineEdit:focus {{ border-color: {t.accent}; }}
+    QComboBox {{ combobox-popup: 0; }}
     QComboBox::drop-down {{ border: none; width: 24px; }}
     QComboBox QAbstractItemView {{
         background: {t.card}; border: 1px solid {t.card_border}; border-radius: 8px;
-        selection-background-color: {t.accent}; selection-color: {t.accent_text}; padding: 4px;
+        padding: 4px; outline: none; color: {t.text};
+        selection-background-color: {t.accent}; selection-color: {t.accent_text};
     }}
+    QComboBox QAbstractItemView::item {{
+        min-height: 26px; padding: 2px 10px; border-radius: 6px;
+        color: {t.text}; background: transparent;
+    }}
+    QComboBox QAbstractItemView::item:hover {{ background: {t.field}; color: {t.text}; }}
+    QComboBox QAbstractItemView::item:selected {{ background: {t.accent}; color: {t.accent_text}; }}
     QCheckBox {{ spacing: 8px; }}
 
     QProgressBar {{ background: {t.field}; border: none; border-radius: 3px; max-height: 6px; }}

@@ -1,0 +1,17 @@
+# systemd user unit for scansnap-daemon.
+#   cp contrib/scansnap-daemon.service ~/.config/systemd/user/
+#   adjust ExecStart to your venv, then:
+#   systemctl --user daemon-reload && systemctl --user enable --now scansnap-daemon
+[Unit]
+Description=ScanSnap host daemon (panel Scan button, control socket for scansnap-gui)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/scansnap-gui/venv/bin/scansnap-daemon
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

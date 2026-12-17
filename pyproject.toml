@@ -1,18 +1,26 @@
 [project]
 name = "scansnap-gui"
-version = "0.1.0"
-description = "Desktop GUI for native Linux scanning with Fujitsu ScanSnap iX1300/iX1400/iX1500/iX1600 over Wi-Fi, built on panelbeater"
+version = "0.2.0"
+description = "Native Linux replacement for ScanSnap Home over Wi-Fi: a daemon that is the scanner's host (panel Scan button) and a Qt GUI, built on panelbeater"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-2.0-or-later" }
 dependencies = [
     "PySide6-Essentials>=6.6",
-    # fork branch until appositeit/panelbeater#25 (user_id on the network path) is merged
-    "panelbeater[pdf,blank] @ git+https://github.com/jerosch/panelbeater.git@ix1600-network-user-id",
+    # Fork branch with the iX1600 work (user_id on the network path,
+    # autocrop/deskew, tone curves, blank detection, OCR naming) on top of
+    # upstream main. See appositeit/panelbeater #25, #27, #28.
+    "panelbeater[pdf,blank] @ git+https://github.com/jerosch/panelbeater.git@integration",
 ]
+
+[project.optional-dependencies]
+# Searchable PDFs and file names from the first line of text. Also needs the
+# system packages tesseract (+ language data) and poppler (pdftotext).
+ocr = ["ocrmypdf"]
 
 [project.scripts]
 scansnap-gui = "scanui.__main__:main"
+scansnap-daemon = "scanui.daemon:main"
 
 [build-system]
 requires = ["setuptools>=68"]

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ScanSnap
+GenericName=Dokumentenscanner
+Comment=ScanSnap über WLAN scannen, ohne ScanSnap Home
+Exec=scansnap-gui
+Icon=scanner
+Terminal=false
+Categories=Graphics;Scanning;Office;
+Keywords=scan;scanner;ScanSnap;PDF;

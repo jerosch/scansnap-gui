@@ -1,4 +1,4 @@
-"""Profile editor dialog: name, output dir, duplex, resolution."""
+"""Profile editor dialog: name, output dir, duplex, resolution, panel button."""
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -11,7 +11,10 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
-from .profiles import NETWORK_FIXED_RESOLUTION, Profile, RESOLUTION_CHOICES
+from .profiles import RESOLUTION_CHOICES, Profile
+
+RES_LABELS = {150: "150 dpi (klein)", 200: "200 dpi", 300: "300 dpi (Standard)",
+              600: "600 dpi (fein, langsamer)"}
 
 
 class ProfileDialog(QDialog):
@@ -33,38 +36,30 @@ class ProfileDialog(QDialog):
         dirrow.addWidget(browse)
         form.addRow("Zielordner", dirrow)
 
-        self.duplex = QCheckBox("Duplex (beide Seiten behalten)")
+        self.duplex = QCheckBox("Rückseiten behalten")
         self.duplex.setChecked(profile.duplex)
         self.duplex.setToolTip(
-            "Der Scanner erfasst über WLAN immer beide Seiten.\n"
-            "Ohne Duplex werden die Rückseiten nach dem Scan verworfen."
-        )
+            "Der Scanner erfasst immer beide Seiten; leere Rückseiten werden\n"
+            "ohnehin entfernt. Ausgeschaltet werden alle Rückseiten verworfen.")
         form.addRow("Duplex", self.duplex)
 
         self.resolution = QComboBox()
         for dpi in RESOLUTION_CHOICES:
-            self.resolution.addItem(f"{dpi} dpi", dpi)
-        idx = self.resolution.findData(profile.resolution)
-        self.resolution.setCurrentIndex(max(idx, 0))
-        for i in range(self.resolution.count()):
-            if self.resolution.itemData(i) != NETWORK_FIXED_RESOLUTION:
-                self.resolution.model().item(i).setEnabled(False)
-        self.resolution.setToolTip(
-            "Über WLAN liefert der Scanner fest 300 dpi.\n"
-            "Der Parameterblock ist noch nicht vollständig dekodiert\n"
-            "(siehe panelbeater), andere Werte sind noch nicht möglich."
-        )
+            self.resolution.addItem(RES_LABELS.get(dpi, f"{dpi} dpi"), dpi)
+        self.resolution.setCurrentIndex(max(self.resolution.findData(profile.resolution), 0))
         form.addRow("Auflösung", self.resolution)
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        self.button = QCheckBox("Für die Scan-Taste am Gerät verwenden")
+        self.button.setChecked(profile.button)
+        form.addRow("Scan-Taste", self.button)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
 
     def _browse(self):
-        d = QFileDialog.getExistingDirectory(
-            self, "Zielordner wählen", self.outdir.text() or str("~"))
+        d = QFileDialog.getExistingDirectory(self, "Zielordner wählen", self.outdir.text() or "~")
         if d:
             self.outdir.setText(d)
 
@@ -73,4 +68,5 @@ class ProfileDialog(QDialog):
         self.profile.output_dir = self.outdir.text().strip() or "~/Documents/Scans"
         self.profile.duplex = self.duplex.isChecked()
         self.profile.resolution = self.resolution.currentData()
+        self.profile.button = self.button.isChecked()
         return self.profile

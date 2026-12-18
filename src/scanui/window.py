@@ -333,7 +333,11 @@ class Window(QMainWindow):
         self.prof_combo.blockSignals(True)
         self.prof_combo.clear()
         for p in self.profiles:
-            self.prof_combo.addItem(p.name)
+            self.prof_combo.addItem(f"{p.name}  ★" if p.button else p.name)
+            if p.button:
+                self.prof_combo.setItemData(self.prof_combo.count() - 1,
+                                            "Wird von der Scan-Taste am Gerät verwendet",
+                                            Qt.ItemDataRole.ToolTipRole)
         self.prof_combo.setCurrentIndex(min(max(0, select), len(self.profiles) - 1))
         self.prof_combo.blockSignals(False)
         self.del_btn.setEnabled(len(self.profiles) > 1)
